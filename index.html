@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Snake con Control por Gestos</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 25%, #f093fb 50%, #4facfe 75%, #00f2fe 100%);
+            background-size: 400% 400%;
+            animation: gradientShift 15s ease infinite;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        h1 {
+            color: #fff;
+            text-shadow: 3px 3px 6px rgba(0,0,0,0.3);
+            font-size: 2.5em;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        .game-info {
+            display: flex;
+            gap: 30px;
+            flex-wrap: wrap;
+            justify-content: center;
+            color: #fff;
+            font-size: 1.3em;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .score, .high-score {
+            background: rgba(255,255,255,0.2);
+            padding: 10px 20px;
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+        }
+
+        .game-wrapper {
+            position: relative;
+            background: rgba(0,0,0,0.3);
+            border-radius: 20px;
+            padding: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            backdrop-filter: blur(10px);
+        }
+
+        #gameCanvas {
+            display: block;
+            background: rgba(0,0,0,0.5);
+            border-radius: 15px;
+            border: 3px solid rgba(255,255,255,0.3);
+        }
+
+        .camera-section {
+            margin-top: 20px;
+            text-align: center;
+            width: 100%;
+        }
+
+        #cameraContainer {
+            position: relative;
+            display: inline-block;
+            margin: 10px;
+        }
+
+        #video {
+            width: 100%;
+            max-width: 400px;
+            height: auto;
+            border-radius: 15px;
+            border: 3px solid rgba(255,255,255,0.5);
+            box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+            background: #000;
+        }
+
+        #labelContainer {
+            margin-top: 15px;
+            font-size: 1.2em;
+            color: #fff;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .prediction {
+            display: inline-block;
+            margin: 5px 10px;
+            padding: 8px 15px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+        }
+
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        button {
+            padding: 12px 25px;
+            font-size: 1.1em;
+            font-weight: bold;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            background: rgba(255,255,255,0.9);
+            color: #333;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            transition: all 0.3s ease;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .game-over {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.9);
+            color: #fff;
+            padding: 30px;
+            border-radius: 20px;
+            text-align: center;
+            display: none;
+            z-index: 1000;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+        }
+
+        .game-over.show {
+            display: block;
+        }
+
+        .game-over h2 {
+            font-size: 2.5em;
+            margin-bottom: 20px;
+            color: #ff6b6b;
+        }
+
+        .game-over p {
+            font-size: 1.3em;
+            margin: 10px 0;
+        }
+
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 1.8em;
+            }
+
+            .game-info {
+                font-size: 1em;
+            }
+
+            #gameCanvas {
+                width: 100%;
+                height: auto;
+            }
+
+            #video {
+                max-width: 100%;
+            }
+
+            button {
+                padding: 10px 20px;
+                font-size: 1em;
+            }
+        }
+
+        .status {
+            color: #fff;
+            font-size: 1.1em;
+            margin-top: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .speed-control {
+            margin-top: 20px;
+            padding: 15px 25px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            min-width: 300px;
+        }
+
+        .speed-control label {
+            color: #fff;
+            font-size: 1.2em;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .speed-control #speedValue {
+            color: #ffd700;
+            font-size: 1.3em;
+        }
+
+        .speed-control input[type="range"] {
+            width: 100%;
+            max-width: 400px;
+            height: 8px;
+            border-radius: 5px;
+            background: rgba(255,255,255,0.3);
+            outline: none;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+
+        .speed-control input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #ffd700;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+            transition: all 0.3s ease;
+        }
+
+        .speed-control input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+            background: #ffed4e;
+        }
+
+        .speed-control input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #ffd700;
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+            transition: all 0.3s ease;
+        }
+
+        .speed-control input[type="range"]::-moz-range-thumb:hover {
+            transform: scale(1.2);
+            background: #ffed4e;
+        }
+
+        @media (max-width: 768px) {
+            .speed-control {
+                min-width: 250px;
+                padding: 12px 20px;
+            }
+
+            .speed-control label {
+                font-size: 1em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🐍 Snake con Control por Gestos 🐍</h1>
+        
+        <div class="game-info">
+            <div class="score">Puntuación: <span id="score">0</span></div>
+            <div class="high-score">Récord: <span id="highScore">0</span></div>
+        </div>
+
+        <div class="game-wrapper">
+            <canvas id="gameCanvas"></canvas>
+            <div class="game-over" id="gameOver">
+                <h2>¡Game Over!</h2>
+                <p>Puntuación Final: <span id="finalScore">0</span></p>
+                <button onclick="restartGame()">Jugar de Nuevo</button>
+            </div>
+        </div>
+
+        <div class="camera-section">
+            <div id="cameraContainer">
+                <video id="video" autoplay playsinline></video>
+            </div>
+            <div id="labelContainer"></div>
+            <div class="status" id="status">Iniciando cámara...</div>
+        </div>
+
+        <div class="controls">
+            <button onclick="startGame()">Iniciar Juego</button>
+            <button onclick="pauseGame()">Pausar</button>
+            <button onclick="restartGame()">Reiniciar</button>
+        </div>
+
+        <div class="speed-control">
+            <label for="speedSlider">Velocidad: <span id="speedValue">5</span></label>
+            <input type="range" id="speedSlider" min="1" max="10" value="5" oninput="changeSpeed(this.value)">
+        </div>
+    </div>
+
+    <!-- Teachable Machine -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8/dist/teachablemachine-image.min.js"></script>
+
+    <script>
+        // Configuración del juego
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Ajustar tamaño del canvas
+        function resizeCanvas() {
+            const maxWidth = Math.min(800, window.innerWidth - 40);
+            const cellSize = Math.floor(maxWidth / 30);
+            canvas.width = cellSize * 30;
+            canvas.height = cellSize * 30;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        const gridSize = 30;
+        const cellSize = canvas.width / gridSize;
+
+        // Estado del juego
+        let snake = [{ x: 15, y: 15 }];
+        let direction = { x: 0, y: 0 };
+        let nextDirection = { x: 0, y: 0 };
+        let lastDirection = { x: 0, y: 0 };
+        let food = { x: 20, y: 20 };
+        let score = 0;
+        let highScore = localStorage.getItem('snakeHighScore') || 0;
+        let gameRunning = false;
+        let gamePaused = false;
+        let gameLoop = null;
+        
+        // Velocidad del juego (1-10, donde 1 es más lento y 10 es más rápido)
+        // Se convierte a milisegundos: velocidad 1 = 300ms, velocidad 10 = 50ms
+        let gameSpeed = parseInt(localStorage.getItem('snakeSpeed')) || 5;
+
+        // Actualizar récord
+        document.getElementById('highScore').textContent = highScore;
+        
+        // Función para convertir velocidad a milisegundos
+        function getSpeedMs(speed) {
+            // Velocidad 1 = 300ms (muy lento)
+            // Velocidad 5 = 150ms (medio)
+            // Velocidad 10 = 50ms (muy rápido)
+            return 350 - (speed * 30);
+        }
+        
+        // Función para cambiar la velocidad
+        function changeSpeed(speed) {
+            gameSpeed = parseInt(speed);
+            localStorage.setItem('snakeSpeed', gameSpeed);
+            updateSpeedDisplay();
+            
+            // Si el juego está corriendo, actualizar el intervalo
+            if (gameRunning && !gamePaused) {
+                clearInterval(gameLoop);
+                gameLoop = setInterval(gameStep, getSpeedMs(gameSpeed));
+            }
+        }
+        
+        // Actualizar la visualización de la velocidad
+        function updateSpeedDisplay() {
+            const speedValue = document.getElementById('speedValue');
+            let speedText = '';
+            if (gameSpeed <= 2) {
+                speedText = 'Muy Lento';
+            } else if (gameSpeed <= 4) {
+                speedText = 'Lento';
+            } else if (gameSpeed <= 6) {
+                speedText = 'Normal';
+            } else if (gameSpeed <= 8) {
+                speedText = 'Rápido';
+            } else {
+                speedText = 'Muy Rápido';
+            }
+            speedValue.textContent = gameSpeed + ' (' + speedText + ')';
+        }
+
+        // Teachable Machine
+        let model, webcam, labelContainer, maxPredictions;
+        const URL = "https://teachablemachine.withgoogle.com/models/Bc-N47x4-/";
+        const modelURL = URL + "model.json";
+        const metadataURL = URL + "metadata.json";
+
+        // Inicializar Teachable Machine
+        async function init() {
+            const statusEl = document.getElementById('status');
+            const videoElement = document.getElementById('video');
+            
+            try {
+                statusEl.textContent = 'Cargando modelo...';
+                
+                // Cargar el modelo y los metadatos
+                model = await tmImage.load(modelURL, metadataURL);
+                maxPredictions = model.getTotalClasses();
+                
+                statusEl.textContent = 'Solicitando acceso a la cámara...';
+                
+                // Configurar la webcam de Teachable Machine
+                const flip = true;
+                webcam = new tmImage.Webcam(400, 400, flip);
+                await webcam.setup();
+                await webcam.play();
+                
+                // Esperar un momento para que webcam se inicialice completamente
+                await new Promise(resolve => setTimeout(resolve, 100));
+                
+                // Obtener el stream del video interno de webcam
+                // Teachable Machine crea un elemento video interno que tiene el stream
+                try {
+                    if (webcam.webcam && webcam.webcam.srcObject) {
+                        videoElement.srcObject = webcam.webcam.srcObject;
+                    } else if (webcam.webcam && typeof webcam.webcam.getTracks === 'function') {
+                        // Si webcam.webcam es un MediaStream
+                        videoElement.srcObject = webcam.webcam;
+                    } else {
+                        // Usar el canvas para crear un stream
+                        const canvas = webcam.canvas;
+                        if (canvas && canvas.captureStream) {
+                            const stream = canvas.captureStream(30);
+                            videoElement.srcObject = stream;
+                        } else {
+                            // Fallback: mostrar el canvas directamente
+                            videoElement.style.display = 'none';
+                            const canvasContainer = document.getElementById('cameraContainer');
+                            if (canvas) {
+                                canvas.style.width = '100%';
+                                canvas.style.maxWidth = '400px';
+                                canvas.style.height = 'auto';
+                                canvas.style.borderRadius = '15px';
+                                canvas.style.border = '3px solid rgba(255,255,255,0.5)';
+                                canvas.style.boxShadow = '0 5px 20px rgba(0,0,0,0.3)';
+                                canvasContainer.appendChild(canvas);
+                            }
+                        }
+                    }
+                } catch (streamError) {
+                    console.warn('No se pudo asignar stream al video, usando canvas:', streamError);
+                    // Mostrar el canvas directamente
+                    videoElement.style.display = 'none';
+                    const canvas = webcam.canvas;
+                    if (canvas) {
+                        const canvasContainer = document.getElementById('cameraContainer');
+                        canvas.style.width = '100%';
+                        canvas.style.maxWidth = '400px';
+                        canvas.style.height = 'auto';
+                        canvas.style.borderRadius = '15px';
+                        canvas.style.border = '3px solid rgba(255,255,255,0.5)';
+                        canvas.style.boxShadow = '0 5px 20px rgba(0,0,0,0.3)';
+                        canvasContainer.appendChild(canvas);
+                    }
+                }
+                
+                window.requestAnimationFrame(loop);
+                
+                labelContainer = document.getElementById("labelContainer");
+                
+                statusEl.textContent = 'Cámara lista. Presiona "Iniciar Juego" para comenzar.';
+                
+                // Iniciar predicción
+                predict();
+            } catch (error) {
+                console.error('Error al inicializar:', error);
+                statusEl.textContent = 'Error: ' + error.message + '. Asegúrate de permitir el acceso a la cámara.';
+            }
+        }
+
+        // Loop de predicción
+        async function predict() {
+            if (!webcam || !model) return;
+            
+            const prediction = await model.predict(webcam.canvas);
+            
+            let maxProb = 0;
+            let predictedClass = 'error';
+            
+            for (let i = 0; i < maxPredictions; i++) {
+                const classPrediction = prediction[i].className + ": " + prediction[i].probability.toFixed(2);
+                labelContainer.childNodes[i].innerHTML = classPrediction;
+                
+                if (prediction[i].probability > maxProb) {
+                    maxProb = prediction[i].probability;
+                    predictedClass = prediction[i].className;
+                }
+            }
+            
+            // Solo cambiar dirección si la probabilidad es alta (mayor a 0.7)
+            if (maxProb > 0.7) {
+                handleGesture(predictedClass);
+            }
+            
+            window.requestAnimationFrame(predict);
+        }
+
+        // Manejar gestos
+        function handleGesture(gesture) {
+            if (!gameRunning || gamePaused) return;
+            
+            const newDirection = { x: 0, y: 0 };
+            
+            switch(gesture) {
+                case 'derecha':
+                    newDirection.x = 1;
+                    newDirection.y = 0;
+                    break;
+                case 'izquierda':
+                    newDirection.x = -1;
+                    newDirection.y = 0;
+                    break;
+                case 'abajo':
+                    newDirection.x = 0;
+                    newDirection.y = 1;
+                    break;
+                case 'arriba':
+                    newDirection.x = 0;
+                    newDirection.y = -1;
+                    break;
+                case 'error':
+                    // No hacer movimiento
+                    return;
+                default:
+                    return;
+            }
+            
+            // Prevenir movimiento opuesto (arriba-abajo o izquierda-derecha)
+            if (direction.x !== 0 && newDirection.x !== 0 && direction.x !== newDirection.x) {
+                return; // No permitir cambio horizontal opuesto
+            }
+            if (direction.y !== 0 && newDirection.y !== 0 && direction.y !== newDirection.y) {
+                return; // No permitir cambio vertical opuesto
+            }
+            
+            // Prevenir cambio directo de arriba a abajo o viceversa
+            if ((lastDirection.y === -1 && newDirection.y === 1) || 
+                (lastDirection.y === 1 && newDirection.y === -1)) {
+                return; // Movimiento no disponible
+            }
+            
+            // Prevenir cambio directo de izquierda a derecha o viceversa
+            if ((lastDirection.x === -1 && newDirection.x === 1) || 
+                (lastDirection.x === 1 && newDirection.x === -1)) {
+                return; // Movimiento no disponible
+            }
+            
+            // Aplicar nueva dirección
+            nextDirection = newDirection;
+        }
+
+        // Loop de la webcam
+        function loop() {
+            if (webcam) {
+                webcam.update();
+            }
+            window.requestAnimationFrame(loop);
+        }
+
+        // Dibujar el sol (comida)
+        function drawSun(x, y) {
+            const centerX = x * cellSize + cellSize / 2;
+            const centerY = y * cellSize + cellSize / 2;
+            const radius = cellSize * 0.4;
+            
+            // Rayos del sol
+            ctx.strokeStyle = '#FFD700';
+            ctx.fillStyle = '#FFD700';
+            ctx.lineWidth = 3;
+            
+            for (let i = 0; i < 8; i++) {
+                const angle = (Math.PI * 2 * i) / 8;
+                const startX = centerX + Math.cos(angle) * radius;
+                const startY = centerY + Math.sin(angle) * radius;
+                const endX = centerX + Math.cos(angle) * (radius + cellSize * 0.2);
+                const endY = centerY + Math.sin(angle) * (radius + cellSize * 0.2);
+                
+                ctx.beginPath();
+                ctx.moveTo(startX, startY);
+                ctx.lineTo(endX, endY);
+                ctx.stroke();
+            }
+            
+            // Círculo central del sol
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Cara del sol
+            ctx.fillStyle = '#000';
+            // Ojos
+            ctx.beginPath();
+            ctx.arc(centerX - radius * 0.3, centerY - radius * 0.2, radius * 0.15, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(centerX + radius * 0.3, centerY - radius * 0.2, radius * 0.15, 0, Math.PI * 2);
+            ctx.fill();
+            // Sonrisa
+            ctx.beginPath();
+            ctx.arc(centerX, centerY + radius * 0.1, radius * 0.4, 0, Math.PI);
+            ctx.stroke();
+        }
+
+        // Dibujar la serpiente
+        function drawSnake() {
+            snake.forEach((segment, index) => {
+                const x = segment.x * cellSize;
+                const y = segment.y * cellSize;
+                
+                // Cuerpo con gradiente
+                const gradient = ctx.createLinearGradient(x, y, x + cellSize, y + cellSize);
+                
+                if (index === 0) {
+                    // Cabeza con colores más brillantes
+                    gradient.addColorStop(0, '#00ff88');
+                    gradient.addColorStop(0.5, '#00cc66');
+                    gradient.addColorStop(1, '#009944');
+                } else {
+                    // Cuerpo
+                    gradient.addColorStop(0, '#66ffaa');
+                    gradient.addColorStop(0.5, '#33ff88');
+                    gradient.addColorStop(1, '#00cc66');
+                }
+                
+                ctx.fillStyle = gradient;
+                ctx.fillRect(x + 2, y + 2, cellSize - 4, cellSize - 4);
+                
+                // Borde brillante
+                ctx.strokeStyle = '#00ffaa';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(x + 2, y + 2, cellSize - 4, cellSize - 4);
+                
+                // Ojos en la cabeza
+                if (index === 0) {
+                    ctx.fillStyle = '#fff';
+                    const eyeSize = cellSize * 0.15;
+                    const eyeOffset = cellSize * 0.25;
+                    
+                    if (direction.x === 1) { // Derecha
+                        ctx.fillRect(x + cellSize * 0.6, y + eyeOffset, eyeSize, eyeSize);
+                        ctx.fillRect(x + cellSize * 0.6, y + cellSize - eyeOffset - eyeSize, eyeSize, eyeSize);
+                    } else if (direction.x === -1) { // Izquierda
+                        ctx.fillRect(x + cellSize * 0.25, y + eyeOffset, eyeSize, eyeSize);
+                        ctx.fillRect(x + cellSize * 0.25, y + cellSize - eyeOffset - eyeSize, eyeSize, eyeSize);
+                    } else if (direction.y === -1) { // Arriba
+                        ctx.fillRect(x + eyeOffset, y + cellSize * 0.25, eyeSize, eyeSize);
+                        ctx.fillRect(x + cellSize - eyeOffset - eyeSize, y + cellSize * 0.25, eyeSize, eyeSize);
+                    } else if (direction.y === 1) { // Abajo
+                        ctx.fillRect(x + eyeOffset, y + cellSize * 0.6, eyeSize, eyeSize);
+                        ctx.fillRect(x + cellSize - eyeOffset - eyeSize, y + cellSize * 0.6, eyeSize, eyeSize);
+                    }
+                }
+            });
+        }
+
+        // Generar nueva comida
+        function generateFood() {
+            let newFood;
+            do {
+                newFood = {
+                    x: Math.floor(Math.random() * gridSize),
+                    y: Math.floor(Math.random() * gridSize)
+                };
+            } while (snake.some(segment => segment.x === newFood.x && segment.y === newFood.y));
+            food = newFood;
+        }
+
+        // Actualizar juego
+        function update() {
+            if (!gameRunning || gamePaused) return;
+            
+            // Aplicar siguiente dirección
+            if (nextDirection.x !== 0 || nextDirection.y !== 0) {
+                direction = { ...nextDirection };
+                lastDirection = { ...direction };
+            }
+            
+            // Si no hay dirección, no mover
+            if (direction.x === 0 && direction.y === 0) return;
+            
+            // Calcular nueva posición de la cabeza
+            const head = { x: snake[0].x + direction.x, y: snake[0].y + direction.y };
+            
+            // Verificar colisiones con las paredes
+            if (head.x < 0 || head.x >= gridSize || head.y < 0 || head.y >= gridSize) {
+                gameOver();
+                return;
+            }
+            
+            // Verificar colisión consigo misma
+            if (snake.some(segment => segment.x === head.x && segment.y === head.y)) {
+                gameOver();
+                return;
+            }
+            
+            snake.unshift(head);
+            
+            // Verificar si come la comida
+            if (head.x === food.x && head.y === food.y) {
+                score += 10;
+                document.getElementById('score').textContent = score;
+                generateFood();
+                
+                // Actualizar récord
+                if (score > highScore) {
+                    highScore = score;
+                    localStorage.setItem('snakeHighScore', highScore);
+                    document.getElementById('highScore').textContent = highScore;
+                }
+            } else {
+                snake.pop();
+            }
+        }
+
+        // Dibujar todo
+        function draw() {
+            // Limpiar canvas
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.1)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Dibujar grid sutil
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= gridSize; i++) {
+                ctx.beginPath();
+                ctx.moveTo(i * cellSize, 0);
+                ctx.lineTo(i * cellSize, canvas.height);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(0, i * cellSize);
+                ctx.lineTo(canvas.width, i * cellSize);
+                ctx.stroke();
+            }
+            
+            // Dibujar comida (sol)
+            drawSun(food.x, food.y);
+            
+            // Dibujar serpiente
+            drawSnake();
+        }
+
+        // Game loop
+        function gameStep() {
+            update();
+            draw();
+        }
+
+        // Iniciar juego
+        function startGame() {
+            if (gameRunning && !gamePaused) return;
+            
+            if (gamePaused) {
+                gamePaused = false;
+                return;
+            }
+            
+            // Reiniciar estado
+            snake = [{ x: 15, y: 15 }];
+            direction = { x: 0, y: 0 };
+            nextDirection = { x: 0, y: 0 };
+            lastDirection = { x: 0, y: 0 };
+            score = 0;
+            document.getElementById('score').textContent = score;
+            document.getElementById('gameOver').classList.remove('show');
+            generateFood();
+            
+            gameRunning = true;
+            gamePaused = false;
+            
+            if (gameLoop) clearInterval(gameLoop);
+            gameLoop = setInterval(gameStep, getSpeedMs(gameSpeed));
+        }
+
+        // Pausar juego
+        function pauseGame() {
+            if (!gameRunning) return;
+            gamePaused = !gamePaused;
+        }
+
+        // Reiniciar juego
+        function restartGame() {
+            gameRunning = false;
+            gamePaused = false;
+            if (gameLoop) {
+                clearInterval(gameLoop);
+                gameLoop = null;
+            }
+            startGame();
+        }
+
+        // Game Over
+        function gameOver() {
+            gameRunning = false;
+            if (gameLoop) {
+                clearInterval(gameLoop);
+                gameLoop = null;
+            }
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('gameOver').classList.add('show');
+        }
+
+        // Inicializar etiquetas de predicción
+        function setupLabels() {
+            for (let i = 0; i < maxPredictions; i++) {
+                labelContainer.appendChild(document.createElement("div"));
+            }
+        }
+
+        // Inicializar cuando se carga la página
+        window.addEventListener('load', () => {
+            // Inicializar control de velocidad
+            document.getElementById('speedSlider').value = gameSpeed;
+            updateSpeedDisplay();
+            
+            init().then(() => {
+                if (maxPredictions) {
+                    setupLabels();
+                }
+            });
+        });
+
+        // Manejar visibilidad de la página (pausar cuando no está visible)
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden && gameRunning) {
+                pauseGame();
+            }
+        });
+    </script>
+</body>
+</html>
+
